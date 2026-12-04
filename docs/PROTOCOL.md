@@ -20,7 +20,7 @@ Every frame in both directions is a JSON text frame with a `type` field.
 | --- | --- |
 | `cf_agent_use_chat_request` | `{id, init: {method: "POST", body}}`. `body` is a *string* holding `{"messages": UIMessage[], "trigger": "submit-message"}`. The full history is sent every turn; there is no delta form. |
 | `cf_agent_chat_request_cancel` | `{id}`: stop the turn with that request id. |
-| `cf_agent_stream_resume_ack` | `{id}`: accept the replay of an interrupted reply. |
+| `cf_agent_stream_resume_ack` | `{id}`: accept the replay of an interrupted reply. Sent once per stream per socket; see [Resuming a reply](#resuming-a-reply). |
 | `rpc` | `{id, method, args}` for the agent's `@callable()` methods: `setModelLane`, `addServer`, `removeServer`, `memoryAdd`, `memoryList`, `memorySearch`, `memoryDelete`. |
 
 ## Server to client
@@ -31,10 +31,22 @@ Every frame in both directions is a JSON text frame with a `type` field.
 | `cf_agent_chat_messages` | `{messages}`: full history replace. The agent is authoritative. Also sent on connect, so a reopened thread shows its history. |
 | `cf_agent_state` | `{state}`: the agent's `ChatAgentState`, currently `{modelLane}`. |
 | `cf_agent_mcp_servers` | `{mcp: {servers, tools, prompts, resources}}` |
-| `cf_agent_stream_resuming` | `{id}`: a reply was in flight when the socket dropped and can be replayed. |
+| `cf_agent_stream_resuming` | `{id}`: a reply is in flight on this conversation and can be replayed from its first chunk. Sent on connect without being asked for. |
 | `rpc` | `{id, success, result}` or `{id, success: false, error}` |
 
 `GET /agents/chat-agent/<instance-id>/get-messages` returns the same history over plain HTTP.
+
+## Resuming a reply
+
+When a socket connects while a reply is still being generated, the agent offers it with `cf_agent_stream_resuming` and the app answers with `cf_agent_stream_resume_ack`. Three things follow from how the SDK implements that:
+
+- **The replay starts at the first chunk**, not where the old socket stopped. The app therefore removes the partial reply it was showing and streams the reply again under the same message id (`withoutInterrupted` in `ChatHistory.kt`). Appending instead shows the opening of the answer twice, and the next turn uploads both copies as history.
+- **Every acknowledgement replays the whole buffer**, and the agent may offer the same stream to one connection more than once. `AgentWebSocket` acknowledges only the first offer per socket.
+- **The request id in the offer is the one a cancel must name.** `ChatViewModel` adopts it, so Stop works on a resumed reply.
+
+If the app was restarted mid-reply it has no partial to replace. The reply is filed under the request id until the replayed `start` chunk supplies the stored message id (`rekeyed`). The Worker does not send history while a reply is in flight, so earlier turns appear only once that reply finishes.
+
+The SDK also defines frames the app neither sends nor acts on: `cf_agent_stream_resume_request`, `cf_agent_stream_resume_none`, `cf_agent_stream_pending`, `cf_agent_chat_recovering`, `cf_agent_message_updated`, `cf_agent_chat_clear`, `cf_agent_tool_result` and `cf_agent_tool_approval`. Any the agent sends are logged as unhandled and dropped.
 
 ## Tool names
 
@@ -50,8 +62,10 @@ Cloudflare Access sits in front of the Worker, and the Worker verifies the Acces
 
 An Access refusal (401, 403, or a redirect to the login page) ends the reconnect loop at once as `SignInRequired`, since retrying with the same token cannot succeed. Otherwise the app reconnects with capped exponential backoff: 5 attempts, from 1s doubling to 30s.
 
+Neither HTTP client in `HttpClients` follows redirects. Following one lands on the Access login page, which answers 200, and the refusal is then reported as a failed upgrade or an unreadable response instead of a sign-in prompt.
+
 **Check connection** in Settings requests `/health`.
 
 ## Versions
 
-Captured against `agents ^0.20` and `@cloudflare/ai-chat ^0.10`; the Worker currently runs `agents ^0.32.0` and `@cloudflare/ai-chat ^0.12.2`, and these frame names still apply. Upstream has renamed some frames in other releases, so check `AgentFrames` whenever the Worker's dependencies are bumped.
+Captured against `agents ^0.20` and `@cloudflare/ai-chat ^0.10`. Last checked against the `MessageType` enum in `agents` 0.32.0, which `@cloudflare/ai-chat` 0.12.2 reads its frame names from; the Worker declares `agents ^0.32.0` and `@cloudflare/ai-chat ^0.12.2`. Every name in `AgentFrames` is unchanged there, and the resume behaviour above was read from the same sources. The names are the SDK's to change, so check `AgentFrames` whenever the Worker's dependencies are bumped.

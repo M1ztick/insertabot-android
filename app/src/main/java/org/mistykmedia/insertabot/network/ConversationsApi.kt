@@ -38,7 +38,7 @@ sealed class ConversationsError(message: String) : Exception(message) {
  *   PATCH  /api/conversations/:id   {"title": "..."}
  *   DELETE /api/conversations/:id   (also deletes the thread's messages)
  */
-class ConversationsApi(client: OkHttpClient = OkHttpClient()) {
+class ConversationsApi(client: OkHttpClient = HttpClients.api) {
 
     // Access answers a missing or expired session with a redirect to its login
     // page; following it would hand an HTML page to the JSON parser.

@@ -53,4 +53,49 @@ class ChatHistoryTest {
         val once = truncateForRetry(history)!!
         assertEquals(once.map { it.text }, truncateForRetry(once)?.map { it.text })
     }
+
+    @Test
+    fun `resuming drops the partial reply the server is about to replay`() {
+        val history = listOf(user("q1"), assistant("a1"), user("q2"), assistant("half"))
+        assertEquals(
+            listOf("q1", "a1", "q2"),
+            withoutInterrupted(history, "half").map { it.text },
+        )
+    }
+
+    @Test
+    fun `resuming with nothing interrupted leaves the transcript alone`() {
+        val history = listOf(user("q1"), assistant("a1"))
+        assertEquals(history, withoutInterrupted(history, null))
+        assertEquals(history, withoutInterrupted(history, "unknown"))
+    }
+
+    @Test
+    fun `resuming never drops a user message that shares the id`() {
+        val history = listOf(user("same"), assistant("a1"))
+        assertEquals(history, withoutInterrupted(history, "same"))
+    }
+
+    @Test
+    fun `a placeholder reply takes the id the server replays it under`() {
+        val history = listOf(user("q1"), assistant("placeholder"))
+        val rekeyed = rekeyed(history, from = "placeholder", to = "server-id")
+        assertEquals(listOf("q1", "server-id"), rekeyed.map { it.id })
+        assertEquals(listOf("q1", "placeholder"), rekeyed.map { it.text })
+    }
+
+    @Test
+    fun `rekeying replaces a stale copy already stored under the new id`() {
+        val stale = ChatMessage(id = "server-id", role = ChatRole.ASSISTANT, text = "stale")
+        val history = listOf(user("q1"), stale, assistant("placeholder"))
+        val rekeyed = rekeyed(history, from = "placeholder", to = "server-id")
+        assertEquals(listOf("q1", "server-id"), rekeyed.map { it.id })
+        assertEquals(listOf("q1", "placeholder"), rekeyed.map { it.text })
+    }
+
+    @Test
+    fun `rekeying to the same id changes nothing`() {
+        val history = listOf(user("q1"), assistant("a1"))
+        assertEquals(history, rekeyed(history, from = "a1", to = "a1"))
+    }
 }

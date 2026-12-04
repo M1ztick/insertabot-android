@@ -9,20 +9,23 @@ import org.mistykmedia.insertabot.data.WorkerFeatures
 import org.mistykmedia.insertabot.data.WorkerHealth
 import org.mistykmedia.insertabot.data.parseWorkerFeatures
 
-class InsertaBotApi(private val client: OkHttpClient = OkHttpClient()) {
+class InsertaBotApi(client: OkHttpClient = HttpClients.api) {
+
+    // Redirects are not followed: Access answers a missing or expired sign-in
+    // with a redirect to its login page, and following it would report that
+    // page's 200 as a healthy Worker. Derived once, and it shares the given
+    // client's connection pool.
+    private val probe = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
+
     suspend fun checkWorker(baseUrl: String, credentials: Credentials): WorkerHealth = withContext(Dispatchers.IO) {
         val normalized = baseUrl.trim().trimEnd('/')
         if (!normalized.startsWith("https://")) {
             return@withContext WorkerHealth(false, "Use an HTTPS Worker URL.")
         }
         val request = credentials.applyTo(Request.Builder().url("$normalized/health")).build()
-        // Redirects are not followed: Access answers a missing or expired
-        // sign-in with a redirect to its login page, and following it would
-        // report that page's 200 as a healthy Worker.
-        val probe = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
         runCatching {
             probe.newCall(request).execute().use { response ->
-                val body = response.body?.string() ?: ""
+                val body = response.body.string()
                 if (Credentials.isAuthRejection(response.code)) {
                     return@use WorkerHealth(false, "Reached the Worker, but sign-in was refused. Sign in again.")
                 }
@@ -42,10 +45,9 @@ class InsertaBotApi(private val client: OkHttpClient = OkHttpClient()) {
         val url = baseUrl.trim().trimEnd('/')
         if (!url.startsWith("https://")) return@withContext null
         val request = credentials.applyTo(Request.Builder().url("$url/health")).build()
-        val probe = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
         runCatching {
             probe.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) null else parseWorkerFeatures(response.body?.string().orEmpty())
+                if (!response.isSuccessful) null else parseWorkerFeatures(response.body.string())
             }
         }.getOrNull()
     }

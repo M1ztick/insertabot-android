@@ -178,6 +178,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var activeRequestId: String? = null
 
     /**
+     * A reply that was still streaming when its socket went away, left on
+     * screen as a partial. Consumed by a resume offer (see [withoutInterrupted]);
+     * forgotten once anything else settles what the transcript holds.
+     */
+    private var interruptedId: String? = null
+
+    /**
+     * True while the streaming message is filed under a placeholder id: a
+     * resumed reply this view model never saw the start of (the app was
+     * restarted mid-reply). The replayed `start` chunk supplies the real one.
+     */
+    private var provisionalStreamId = false
+
+    /**
      * The turn the reader stopped. Its frames are dropped from here on: chunks
      * already in flight when the cancel lands would otherwise keep appending to
      * a message that has been closed off, and a resume offer for it would put
@@ -322,6 +336,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
         activeRequestId = requestId
         cancelledRequestId = null
+        // A new turn supersedes whatever was cut off before it.
+        interruptedId = null
         _busy.value = true
         activityTracker.turnStarted()
         publishActivity()
@@ -513,10 +529,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         endpoint = target
         session?.cancel()
         // Whatever was streaming is over: its socket is gone.
-        finishStream()
+        interruptStream()
         cancelledRequestId = null
 
         if (!sameThread) {
+            interruptedId = null
             _messages.value = emptyList()
             // Servers belong to the agent we were talking to; a new endpoint
             // reports its own set once connected.
@@ -579,7 +596,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
                 if (!isActive) return@launch
                 // The socket dropped mid-stream; nothing more is coming for it.
-                finishStream()
+                interruptStream()
                 if (rejected) {
                     // A session that Access refuses has expired or been revoked;
                     // a service token that it refuses is wrong. Either way the
@@ -623,7 +640,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             is AgentWebSocket.Event.Closed,
             is AgentWebSocket.Event.Failure -> _connection.value = Connection.Connecting
 
-            is AgentWebSocket.Event.StreamStart -> startStream(event.messageId)
+            is AgentWebSocket.Event.StreamStart -> {
+                val placeholder = streamingId
+                if (placeholder != null && provisionalStreamId) {
+                    // Nothing has been published under the placeholder yet
+                    // that the id change could strand: flushPending reads
+                    // streamingId when it runs.
+                    _messages.value = rekeyed(_messages.value, placeholder, event.messageId)
+                    streamingId = event.messageId
+                    provisionalStreamId = false
+                } else {
+                    startStream(event.messageId)
+                }
+            }
             is AgentWebSocket.Event.TextDelta -> {
                 if (streamingId == null) startStream(event.requestId)
                 appendToStream(event.delta)
@@ -672,16 +701,38 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
             // The agent owns the history; only trust it between streams.
             is AgentWebSocket.Event.History ->
-                if (streamingId == null && event.messages.isNotEmpty()) _messages.value = event.messages
+                if (streamingId == null && event.messages.isNotEmpty()) {
+                    _messages.value = event.messages
+                    // The agent's copy stands in for any partial left here.
+                    interruptedId = null
+                }
 
             is AgentWebSocket.Event.McpServers -> _mcpServers.value = event.servers
 
             // A reply that was in flight when the socket dropped is being
             // replayed. Re-enter the streaming state so the chunks land in a
             // message instead of arriving with nothing to append to.
+            //
+            // The replay starts at the reply's first chunk, so the partial
+            // already on screen is replaced, not continued: appending a second
+            // message showed the start of the answer twice and sent both
+            // copies back to the agent with the next turn.
             is AgentWebSocket.Event.StreamResuming -> {
+                val partial = interruptedId
+                interruptedId = null
+                if (streamingId == null) {
+                    _messages.value = withoutInterrupted(_messages.value, partial)
+                    // Keep the partial's id: it is the one the agent stored
+                    // the reply under. Without one (the app was restarted
+                    // mid-reply) the request id stands in until `start`.
+                    startStream(partial ?: event.requestId)
+                    provisionalStreamId = partial == null
+                }
+                // Stop addresses its cancel to this; left unset, stopping a
+                // resumed reply cancelled nothing and its remaining chunks
+                // opened a new bubble.
+                activeRequestId = event.requestId
                 _busy.value = true
-                startStream(event.requestId)
                 activityTracker.turnStarted()
                 publishActivity()
             }
@@ -723,6 +774,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun startStream(messageId: String) {
         if (streamingId != null) return
         streamingId = messageId
+        provisionalStreamId = false
         pendingDelta.clear()
         flushJob = null
         _messages.value = _messages.value + ChatMessage(messageId, ChatRole.ASSISTANT, "", streaming = true)
@@ -774,6 +826,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * End the stream because its socket went away, remembering the reply so a
+     * resume offer on the next connection can replace it. Repeated calls while
+     * reconnecting keep the first reply remembered.
+     */
+    private fun interruptStream() {
+        streamingId?.let { interruptedId = it }
+        finishStream()
+    }
+
     private fun finishStream() {
         flushPending()
         val id = streamingId
@@ -785,6 +847,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
             streamingId = null
         }
+        provisionalStreamId = false
         pendingDelta.clear()
         activeRequestId = null
         _busy.value = false

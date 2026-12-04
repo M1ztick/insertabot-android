@@ -24,17 +24,17 @@ import java.net.URLEncoder
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Wire frame names spoken by the Cloudflare Agents SDK over the agent WebSocket.
  *
- * These are not a published spec — they are the frames the deployed
- * `insertabot-cfworker` build (agents ^0.20.1, @cloudflare/ai-chat ^0.10.2)
- * exchanges with its own PWA client (`public/index.js`). Upstream has since
- * renamed them in `@cloudflare/ai-chat` (`chat-request`, `messages`, `cancel`),
- * so a Worker dependency bump can change them: keep every literal here.
+ * These are not a published spec. They were captured from the Worker's own web
+ * client (`public/index.js` in `insertabot-cfworker`) and last checked against
+ * the `MessageType` enum in `agents` 0.32.0, which `@cloudflare/ai-chat` 0.12.2
+ * reads its frame names from; the Worker's lockfile resolves to both. The names
+ * are the SDK's to change, so a Worker dependency bump can change them: keep
+ * every literal here.
  */
 object AgentFrames {
     const val PATH_PREFIX = "agents"
@@ -71,23 +71,10 @@ object AgentFrames {
  * [sendChat] and [callRpc] write to the socket held open by that stream and are
  * no-ops (or failures) while it is closed.
  */
-class AgentWebSocket(private val client: OkHttpClient = defaultClient()) {
+class AgentWebSocket(private val client: OkHttpClient = HttpClients.socket) {
 
     private companion object {
         const val TAG = "AgentWebSocket"
-
-        /**
-         * Keepalive cadence. Without pings an idle socket that a carrier NAT, a
-         * VPN or the edge has silently dropped still looks open: sends appear
-         * to succeed and the reply simply never comes. OkHttp fails the socket
-         * when a pong does not come back within one interval, which hands the
-         * drop to the reconnect loop instead of leaving the chat stuck.
-         */
-        const val PING_INTERVAL_SECONDS = 25L
-
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .pingInterval(PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
-            .build()
     }
 
     sealed interface Event {
@@ -131,6 +118,15 @@ class AgentWebSocket(private val client: OkHttpClient = defaultClient()) {
     private var socket: WebSocket? = null
     private val pendingRpc = ConcurrentHashMap<String, CompletableDeferred<Result<Any?>>>()
 
+    /**
+     * The resume offer already acknowledged on the current socket. The agent
+     * may offer the same stream to one connection more than once and replays
+     * the whole reply for every acknowledgement, so the SDK leaves it to the
+     * client to acknowledge only the first.
+     */
+    @Volatile
+    private var acknowledgedResume: String? = null
+
     val isOpen: Boolean get() = socket != null
 
     /**
@@ -161,6 +157,7 @@ class AgentWebSocket(private val client: OkHttpClient = defaultClient()) {
                     webSocket.close(1000, "Client closed")
                     return
                 }
+                acknowledgedResume = null
                 socket = webSocket
                 trySend(Event.Open)
             }
@@ -391,6 +388,7 @@ class AgentWebSocket(private val client: OkHttpClient = defaultClient()) {
     private fun resumeStream(frame: JSONObject): List<Event> {
         val requestId = frame.optString("id")
         if (requestId.isBlank()) return emptyList()
+        if (requestId == acknowledgedResume) return emptyList()
         val ws = socket ?: return emptyList()
         val ack = JSONObject()
             .put("type", AgentFrames.STREAM_RESUME_ACK)
@@ -399,6 +397,7 @@ class AgentWebSocket(private val client: OkHttpClient = defaultClient()) {
             Log.w(TAG, "Failed to acknowledge resumable stream $requestId")
             return emptyList()
         }
+        acknowledgedResume = requestId
         return listOf(Event.StreamResuming(requestId))
     }
 

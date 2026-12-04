@@ -9,6 +9,18 @@ val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) FileInputStream(keystorePropertiesFile).use { load(it) }
 }
 val hasReleaseSigning = keystorePropertiesFile.exists()
+if (hasReleaseSigning) {
+    // A half-filled key.properties otherwise surfaces as a null path deep in
+    // the signing config. Name the missing entries instead.
+    val missing = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+        .filter { keystoreProperties.getProperty(it).isNullOrBlank() }
+    if (missing.isNotEmpty()) {
+        throw GradleException(
+            "key.properties is missing ${missing.joinToString()}. " +
+                "Fill them in, or remove the file to build an unsigned release.",
+        )
+    }
+}
 
 plugins {
     alias(libs.plugins.android.application)

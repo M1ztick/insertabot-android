@@ -343,7 +343,7 @@ private fun EmptyState(
         Spacer(Modifier.size(6.dp))
         Text(
             when {
-                connected -> "Your conversation stays on this device and your own Worker."
+                connected -> "Your conversations are saved to your account, so they're here and on the web."
                 signIn?.expired == true -> "Your sign-in has expired. Sign in again to pick up where you left off."
                 signIn != null -> "Sign in with your email to start chatting. You'll get a one-time code; no password needed."
                 else -> "Connect to your Worker to start chatting."

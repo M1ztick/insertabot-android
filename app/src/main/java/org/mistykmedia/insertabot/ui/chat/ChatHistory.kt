@@ -19,3 +19,31 @@ internal fun truncateForRetry(messages: List<ChatMessage>): List<ChatMessage>? {
     if (lastUser < 0) return null
     return messages.subList(0, lastUser + 1).toList()
 }
+
+/**
+ * The transcript with the reply [interruptedId] names taken out, ready for that
+ * reply to be streamed in again.
+ *
+ * A reply cut off by a dropped socket stays on screen as a partial. When the
+ * agent resumes the turn it replays the reply from its first chunk, not from
+ * where the socket died, so the partial has to go: kept, the reader sees the
+ * opening of the answer twice, and the next turn sends both copies back to the
+ * agent as history. Only an assistant message is ever removed.
+ */
+internal fun withoutInterrupted(messages: List<ChatMessage>, interruptedId: String?): List<ChatMessage> {
+    if (interruptedId == null) return messages
+    return messages.filterNot { it.id == interruptedId && it.role == ChatRole.ASSISTANT }
+}
+
+/**
+ * Give the message [from] the id [to], dropping any other message already
+ * using [to] so ids stay unique (the transcript list is keyed on them).
+ *
+ * Used when a resumed reply was started under a placeholder id and the agent
+ * then names the message: the next turn sends this id back, and one the agent
+ * does not recognise is stored as a second copy of the reply.
+ */
+internal fun rekeyed(messages: List<ChatMessage>, from: String, to: String): List<ChatMessage> {
+    if (from == to) return messages
+    return messages.filterNot { it.id == to }.map { if (it.id == from) it.copy(id = to) else it }
+}
