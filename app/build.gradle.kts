@@ -40,8 +40,8 @@ android {
         targetSdk = 37
         // Every build handed to a tester needs a higher versionCode, or it
         // will not install over the one already on their device.
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
 
         // Where a fresh install connects. Editable under Settings > Advanced;
         // a tester signing in with email never needs to see it.

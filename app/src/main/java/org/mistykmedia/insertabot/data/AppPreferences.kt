@@ -72,16 +72,43 @@ class AppPreferences(private val context: Context) {
     }
 
     /**
-     * Saves the advanced connection fields only. The model lane and the
-     * sign-in session have their own writers, so a Settings form opened before
-     * a sign-in finished cannot overwrite the new session with a stale copy.
+     * Points the app at another server, or back at the default when [url] is
+     * blank or the default. Returns false, changing nothing, if it is already
+     * the server in use.
+     *
+     * Every stored credential was issued for the old server, and sending it to
+     * a new one would hand that server a login it has no business holding. So
+     * switching signs out, drops the service token and API key, and starts a
+     * fresh conversation: the old one's id means nothing on another server.
+     */
+    suspend fun switchServer(url: String): Boolean {
+        val target = ServerUrl.normalize(url).ifBlank { BuildConfig.DEFAULT_WORKER_URL }
+        var changed = false
+        context.dataStore.edit { prefs ->
+            val current = prefs[Keys.workerUrl]?.takeIf { it.isNotBlank() } ?: BuildConfig.DEFAULT_WORKER_URL
+            if (ServerUrl.same(current, target)) return@edit
+            changed = true
+            // Storing the default verbatim would pin it; absent keeps following it.
+            if (ServerUrl.same(target, BuildConfig.DEFAULT_WORKER_URL)) prefs.remove(Keys.workerUrl)
+            else prefs[Keys.workerUrl] = target
+            prefs.remove(Keys.accessToken)
+            prefs.remove(Keys.accessBinding)
+            prefs.remove(Keys.bearerToken)
+            prefs.remove(Keys.cfAccessClientId)
+            prefs.remove(Keys.cfAccessClientSecret)
+            prefs[Keys.instanceId] = UUID.randomUUID().toString()
+        }
+        return changed
+    }
+
+    /**
+     * Saves the advanced credential fields only. The server, the model lane
+     * and the sign-in session have their own writers, so a Settings form opened
+     * before a sign-in finished cannot overwrite the new session with a stale
+     * copy.
      */
     suspend fun saveConnection(settings: AppSettings) {
         context.dataStore.edit { prefs ->
-            val url = settings.workerUrl.trim().trimEnd('/')
-            // Storing the default verbatim would pin it; blank keeps following it.
-            if (url.isBlank() || url == BuildConfig.DEFAULT_WORKER_URL) prefs.remove(Keys.workerUrl)
-            else prefs[Keys.workerUrl] = url
             prefs[Keys.bearerToken] = settings.bearerToken.trim()
             prefs[Keys.cfAccessClientId] = settings.cfAccessClientId.trim()
             prefs[Keys.cfAccessClientSecret] = settings.cfAccessClientSecret.trim()

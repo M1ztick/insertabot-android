@@ -86,5 +86,7 @@ data class ChatMessage(
 data class WorkerHealth(
     val ok: Boolean,
     val summary: String,
-    val version: String? = null
+    val version: String? = null,
+    /** The server answered, but turned the request away for want of a sign-in. */
+    val authRefused: Boolean = false
 )

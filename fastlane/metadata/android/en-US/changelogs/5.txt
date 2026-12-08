@@ -1,0 +1,4 @@
+First release prepared for F-Droid.
+• New Settings > Server: connect to your own InsertaBot server, or go back to the default
+• Switching servers signs you out first, so your sign-in is never sent to another server
+• Licensed under GPL-3.0

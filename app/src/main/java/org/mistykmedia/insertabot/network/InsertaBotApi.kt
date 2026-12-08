@@ -27,7 +27,7 @@ class InsertaBotApi(client: OkHttpClient = HttpClients.api) {
             probe.newCall(request).execute().use { response ->
                 val body = response.body.string()
                 if (Credentials.isAuthRejection(response.code)) {
-                    return@use WorkerHealth(false, "Reached the Worker, but sign-in was refused. Sign in again.")
+                    return@use WorkerHealth(false, "Reached the Worker, but sign-in was refused. Sign in again.", authRefused = true)
                 }
                 if (!response.isSuccessful) return@use WorkerHealth(false, "Worker returned HTTP ${response.code}.")
                 val json = JSONObject(body)
