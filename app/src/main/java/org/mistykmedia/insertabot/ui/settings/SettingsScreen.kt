@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
@@ -71,6 +72,7 @@ import org.mistykmedia.insertabot.data.AccessToken
 import org.mistykmedia.insertabot.data.AppPreferences
 import org.mistykmedia.insertabot.data.AppSettings
 import org.mistykmedia.insertabot.data.ModelLane
+import org.mistykmedia.insertabot.data.ServerUrl
 import org.mistykmedia.insertabot.network.Credentials
 import org.mistykmedia.insertabot.network.InsertaBotApi
 import java.text.DateFormat
@@ -83,9 +85,12 @@ private sealed interface ProbeResult {
     data object Saved : ProbeResult
 }
 
-/** The fields the Advanced form edits. The lane and the session save on their own. */
+/**
+ * The fields the Advanced form edits. The server, the lane and the session
+ * save on their own.
+ */
 private fun AppSettings.connectionFields() =
-    listOf(workerUrl, bearerToken, cfAccessClientId, cfAccessClientSecret)
+    listOf(bearerToken, cfAccessClientId, cfAccessClientSecret)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,7 +122,7 @@ fun SettingsScreen(
         }
     }
 
-    val urlError = settings.workerUrl.isNotBlank() && !settings.workerUrl.trim().startsWith("https://")
+    var changingServer by rememberSaveable { mutableStateOf(false) }
     val dirty = saved != null && saved?.connectionFields() != settings.connectionFields()
 
     Column(
@@ -150,6 +155,28 @@ fun SettingsScreen(
                     }
                 }
             )
+        }
+
+        SectionTitle("Server")
+        saved?.let { current ->
+            ServerCard(workerUrl = current.workerUrl, onChange = { changingServer = true })
+            if (changingServer) {
+                ServerDialog(
+                    currentUrl = current.workerUrl,
+                    onDismiss = { changingServer = false },
+                    onSwitch = { url ->
+                        scope.launch {
+                            if (prefs.switchServer(url)) {
+                                // The old server's login page session goes too,
+                                // so signing in to the new one starts clean.
+                                CookieManager.getInstance().removeAllCookies(null)
+                                CookieManager.getInstance().flush()
+                            }
+                            changingServer = false
+                        }
+                    }
+                )
+            }
         }
 
         SectionTitle("Model")
@@ -230,28 +257,10 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                OutlinedTextField(
-                    settings.workerUrl,
-                    { settings = settings.copy(workerUrl = it); result = null },
-                    Modifier.fillMaxWidth(),
-                    label = { Text("Worker URL") },
-                    supportingText = {
-                        Text(
-                            if (urlError) "Must start with https://"
-                            else "Default: ${BuildConfig.DEFAULT_WORKER_URL}"
-                        )
-                    },
-                    isError = urlError,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Next
-                    )
-                )
-
                 Text(
                     "Service token and API key are stored only on this device and sent only to " +
-                        "the Worker URL above. A service token is ignored while you're signed in.",
+                        "your server. A service token is ignored while you're signed in. " +
+                        "Changing the server clears them.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -286,7 +295,7 @@ fun SettingsScreen(
                     },
                     // A disabled Save on an unchanged form is how the screen says
                     // the settings are already persisted.
-                    enabled = dirty && !urlError,
+                    enabled = dirty,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (dirty) "Save" else "Saved")
@@ -317,7 +326,7 @@ fun SettingsScreen(
                             checking = false
                         }
                     },
-                    enabled = settings.workerUrl.isNotBlank() && !urlError && !checking,
+                    enabled = settings.workerUrl.isNotBlank() && !checking,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (checking) {
@@ -528,6 +537,135 @@ private fun YourDataCard(
 
 /** The Worker's plain-language privacy accounting. */
 private const val PRIVACY_URL = "https://github.com/M1ztick/insertabot-cfworker/blob/master/PRIVACY.md"
+
+/** How to deploy the server for yourself. */
+private const val SELF_HOST_URL = "https://github.com/M1ztick/insertabot-cfworker/blob/master/docs/SELF_HOSTING.md"
+
+/**
+ * Which server the app talks to. Running your own is a supported, ordinary
+ * choice — the server is free software — so it lives here, not under Advanced.
+ */
+@Composable
+private fun ServerCard(workerUrl: String, onChange: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    val isDefault = ServerUrl.same(workerUrl, BuildConfig.DEFAULT_WORKER_URL)
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Outlined.Dns, contentDescription = null)
+                Column(Modifier.weight(1f)) {
+                    Text(ServerUrl.display(workerUrl), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (isDefault) "The InsertaBot server" else "Your own server",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(
+                "Your conversations and tools live on this server. InsertaBot is open source, " +
+                    "so you can run your own and connect to it instead.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = onChange) { Text("Change server") }
+                TextButton(onClick = { uriHandler.openUri(SELF_HOST_URL) }) {
+                    Text("Run your own")
+                    Spacer(Modifier.size(4.dp))
+                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Picks a new server. The check sends no credentials: the address hasn't been
+ * agreed to yet, and the stored sign-in belongs to the current server.
+ */
+@Composable
+private fun ServerDialog(
+    currentUrl: String,
+    onDismiss: () -> Unit,
+    onSwitch: (String) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var input by rememberSaveable { mutableStateOf(currentUrl) }
+    var result by remember { mutableStateOf<ProbeResult?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    val problem = ServerUrl.problem(input)
+    val unchanged = ServerUrl.same(input, currentUrl)
+    val onDefault = ServerUrl.same(currentUrl, BuildConfig.DEFAULT_WORKER_URL)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Change server") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    input,
+                    { input = it; result = null },
+                    Modifier.fillMaxWidth(),
+                    label = { Text("Server address") },
+                    placeholder = { Text("bot.example.com") },
+                    supportingText = {
+                        Text(if (input.isNotBlank() && problem != null) problem else "Default: ${ServerUrl.display(BuildConfig.DEFAULT_WORKER_URL)}")
+                    },
+                    isError = input.isNotBlank() && problem != null,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done)
+                )
+                Text(
+                    "Switching signs you out and starts a new chat. Your conversations stay on the old server.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            checking = true
+                            result = null
+                            val probe = InsertaBotApi().checkWorker(ServerUrl.normalize(input), Credentials())
+                            result = when {
+                                probe.ok -> ProbeResult.Ok(probe.summary + probe.version?.let { " · v$it" }.orEmpty())
+                                // A server behind a sign-in refuses a request
+                                // with none; that is the server answering.
+                                probe.authRefused -> ProbeResult.Ok("Found a server that asks you to sign in.")
+                                else -> ProbeResult.Failed(probe.summary)
+                            }
+                            checking = false
+                        }
+                    },
+                    enabled = problem == null && !checking,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (checking) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.size(8.dp))
+                        Text("Checking…")
+                    } else {
+                        Text("Check this server")
+                    }
+                }
+                result?.let { ResultBanner(it) }
+                if (!onDefault) {
+                    TextButton(onClick = { onSwitch(BuildConfig.DEFAULT_WORKER_URL) }) {
+                        Text("Go back to the default server")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSwitch(input) }, enabled = problem == null && !unchanged) { Text("Switch") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
 
 /**
  * A credential field, masked by default.

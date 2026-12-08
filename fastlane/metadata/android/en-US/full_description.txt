@@ -1,0 +1,19 @@
+<p>InsertaBot is a chat client for an InsertaBot server. You chat; the server runs the AI model and any tools you add.</p>
+
+<p><b>Use the default server, or run your own.</b> The server is free software (AGPL-3.0) and runs on your own Cloudflare account. Choose it under Settings &gt; Server. Your conversations and tools live on whichever server you pick, not on the phone.</p>
+
+<p>Features:</p>
+<ul>
+<li>Replies stream in as they are written</li>
+<li>Sign in with your email and a one-time code. No passwords or tokens to paste.</li>
+<li>Add tools such as web search or GitHub with one tap. They follow your account into every chat, on the web too.</li>
+<li>See what the bot is doing while it works, for example "Thinking…" or "Using Tavily · search…"</li>
+<li>Conversation list shared with the web app: switch, rename and delete chats</li>
+<li>Delete all your conversations from Settings</li>
+<li>Attach images to a message</li>
+</ul>
+
+<p>The app contains no ads, no analytics and no Google libraries. It connects only to the server you choose. Any tools you add run on that server, not on the phone.</p>
+
+<p>Source code: https://github.com/M1ztick/insertabot-android<br/>
+Server source code and self-hosting guide: https://github.com/M1ztick/insertabot-cfworker</p>

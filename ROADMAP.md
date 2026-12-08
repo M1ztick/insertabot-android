@@ -34,17 +34,18 @@ The bar: someone who has never heard of MCP or Cloudflare can install the app, s
 
 What has to be true before anyone outside the test group installs it.
 
-- ⬜ Choose a license
+- ✅ Choose a license: GPL-3.0 for the app, AGPL-3.0 for the Worker
+- ✅ Connect to your own server from Settings, with a self-hosting guide for the Worker
 - ⬜ Version every tester build (`versionCode` must go up, or it won't install over the last one)
 - ⬜ Release signing with a dedicated key, and a first signed release on GitHub
 - ⬜ Shrink and minify release builds
-- ⬜ Store metadata in `fastlane/` (description, screenshots, per-release changelogs), which F-Droid reads
+- 🔄 Store metadata in `fastlane/` (description and changelogs done; screenshots still to take)
 - ⬜ Check that builds are reproducible, so F-Droid can ship the developer-signed APK
 
 ## 4. Distribution ⬜
 
 - ⬜ Self-hosted F-Droid repository on Cloudflare Pages, for testers: instant updates, signed with our own key
-- ⬜ Submit to f-droid.org once stable. Expect Anti-Feature labels for depending on a network service; they're disclosures, not rejections.
+- ⬜ Submit to f-droid.org once stable. The server is free software anyone can deploy, which should avoid the NonFreeNet label; it does run only on Cloudflare, so a reviewer may still flag that. Anti-Feature labels are disclosures, not rejections.
 
 ## What testers should expect
 

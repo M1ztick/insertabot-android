@@ -1,0 +1,1 @@
+Chat with your own AI assistant server, with tools such as web search and GitHub

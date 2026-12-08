@@ -84,8 +84,14 @@ Trust > Access > Applications > your app). When it ends, the app says so and off
 **Sign in again**; if the team-domain session is still valid, that completes without
 a new code.
 
-**Developer options** (Settings > Advanced): a different Worker URL, a bearer token,
-or a CF Access service token. A service token is only sent when no email session
+**Your own server** (Settings > Server > Change server): type the address of any
+InsertaBot Worker, for example one you deployed yourself (see the Worker's
+[self-hosting guide](https://github.com/M1ztick/insertabot-cfworker/blob/master/docs/SELF_HOSTING.md)).
+**Check this server** tests it without sending any credentials. Switching signs you out,
+clears any service token and API key, and starts a new chat, so a sign-in meant for one
+server is never sent to another.
+
+**Developer options** (Settings > Advanced): a bearer token or a CF Access service token. A service token is only sent when no email session
 exists, because the Worker maps the two to different accounts (an email vs. a
 service-token id) and so to different conversation lists. Link a token to an email
 with the Worker's `SERVICE_TOKEN_OWNERS` secret if you want them to share one.
