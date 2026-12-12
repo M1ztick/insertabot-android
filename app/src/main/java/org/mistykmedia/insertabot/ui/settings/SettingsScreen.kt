@@ -116,8 +116,12 @@ fun SettingsScreen(
         prefs.settings.collect {
             // Only adopt disk state while the form is untouched; otherwise a
             // DataStore emission mid-edit would overwrite what is being typed.
+            // A server switch clears the credentials on disk, so it resets the
+            // form too: unsaved edits were meant for the old server, and a stale
+            // copy would let Save write them back or Check probe the old URL.
             val untouched = saved?.connectionFields() == settings.connectionFields()
-            if (saved == null || untouched) settings = it
+            val serverChanged = saved != null && saved?.workerUrl != it.workerUrl
+            if (saved == null || untouched || serverChanged) settings = it
             saved = it
         }
     }

@@ -43,8 +43,8 @@ android {
         versionCode = 5
         versionName = "0.5.0"
 
-        // Where a fresh install connects. Editable under Settings > Advanced;
-        // a tester signing in with email never needs to see it.
+        // Where a fresh install connects. Changeable under Settings > Server;
+        // most people never need to touch it.
         buildConfigField("String", "DEFAULT_WORKER_URL", "\"https://cfworker.insertabot.io\"")
     }
 
