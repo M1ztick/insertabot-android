@@ -10,17 +10,17 @@ composeBom = "2025.12.01"
 # 1.14.0+ exist in metadata but not in the repository; 1.13.0 is the latest
 # published stable.
 activityCompose = "1.13.0"
-lifecycle = "2.11.0"
+lifecycle = "2.11.1"
 navigation = "2.10.2"
 datastore = "1.3.0"
 # OkHttp 5.x switches to kotlin.time.Duration for timeouts and may require
 # HttpUrl instead of String for Request.Builder.url(). The app uses the
 # default client; fixups will be applied if the build flags them.
 okhttp = "5.5.1"
-serialization = "1.12.0"
+serialization = "1.13.0"
 coroutines = "1.11.0"
 # Coil 3.1.0 was the first release with DataUriFetcher for base64 data URIs.
-# 3.6.x is the latest stable 3.x line.
+# 3.6.x is the last 3.x line that builds against compileSdk 37; 3.7.0 needs 37.1.
 coil = "3.6.3"
 exifinterface = "1.4.2"
 junit = "4.13.2"
