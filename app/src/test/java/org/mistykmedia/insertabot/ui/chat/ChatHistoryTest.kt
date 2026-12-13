@@ -20,6 +20,7 @@ class ChatHistoryTest {
     private fun assistant(text: String) =
         ChatMessage(id = text, role = ChatRole.ASSISTANT, text = text)
 
+    @Suppress("SameParameterValue")
     private fun error(text: String) =
         ChatMessage(id = text, role = ChatRole.SYSTEM, text = text, error = true)
 

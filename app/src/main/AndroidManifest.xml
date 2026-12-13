@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:tools="http://schemas.android.com/tools"
+    xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Observe network availability so a dropped socket resumes on its own. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -10,7 +11,8 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="InsertaBot"
         android:supportsRtl="true"
-        android:theme="@style/Theme.InsertaBot.Splash">
+        android:theme="@style/Theme.InsertaBot.Splash"
+        tools:ignore="DataExtractionRules">
         <!-- Compose redraws for these itself. Letting the system recreate the
              activity instead reloaded the sign-in page on rotation, losing an
              email or code already typed. -->

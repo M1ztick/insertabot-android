@@ -1,5 +1,6 @@
 package org.mistykmedia.insertabot.ui.chat
 
+import android.content.ClipData
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,11 +20,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -36,6 +39,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import org.mistykmedia.insertabot.ui.theme.MonoTextStyle
 
 /**
@@ -285,7 +289,8 @@ internal fun inline(source: String, linkColor: Color): AnnotatedString = buildAn
  */
 @Composable
 private fun CodeBlock(block: MdBlock.Code, color: Color) {
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     var copied by remember(block.code) { mutableStateOf(false) }
 
     Surface(
@@ -308,7 +313,11 @@ private fun CodeBlock(block: MdBlock.Code, color: Color) {
                 )
                 TextButton(
                     onClick = {
-                        clipboard.setText(AnnotatedString(block.code))
+                        scope.launch {
+                            clipboard.setClipEntry(
+                                ClipEntry(ClipData.newPlainText("code", block.code))
+                            )
+                        }
                         copied = true
                     }
                 ) {

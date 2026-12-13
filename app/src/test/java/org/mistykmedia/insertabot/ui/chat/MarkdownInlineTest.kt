@@ -1,3 +1,5 @@
+@file:Suppress("AssertBetweenInconvertibleTypes")
+
 package org.mistykmedia.insertabot.ui.chat
 
 import androidx.compose.ui.graphics.Color
@@ -18,6 +20,7 @@ import org.junit.Test
  * These pin that behaviour down, since it is invisible in a finished reply
  * and only shows up while tokens are still arriving.
  */
+@Suppress("AssertBetweenInconvertibleTypes")
 class MarkdownInlineTest {
 
     private val link = Color.Blue

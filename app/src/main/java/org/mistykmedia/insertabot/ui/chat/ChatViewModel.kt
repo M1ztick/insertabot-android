@@ -1,5 +1,6 @@
 package org.mistykmedia.insertabot.ui.chat
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
@@ -905,6 +906,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         else -> null
     }
 
+    @SuppressLint("EmptySuperCall")
     override fun onCleared() {
         runCatching { connectivity?.unregisterNetworkCallback(networkCallback) }
         session?.cancel()

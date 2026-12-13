@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import android.util.Base64
+import androidx.core.graphics.scale
 import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -65,7 +66,7 @@ internal fun scaledDimensions(width: Int, height: Int, maxDimension: Int): Pair<
 private fun scaleDown(bitmap: Bitmap, maxDimension: Int): Bitmap {
     val (width, height) = scaledDimensions(bitmap.width, bitmap.height, maxDimension)
     if (width == bitmap.width && height == bitmap.height) return bitmap
-    return Bitmap.createScaledBitmap(bitmap, width, height, true)
+    return bitmap.scale(width, height)
 }
 
 private fun compressToSize(bitmap: Bitmap, initialQuality: Int, maxBytes: Int): ByteArray {
