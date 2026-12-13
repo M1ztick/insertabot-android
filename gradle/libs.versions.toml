@@ -1,10 +1,10 @@
 [versions]
-# AGP 9.1.0+ is required by Compose UI 1.12.0 (from BOM 2025.12.01). 9.6.0 is
-# the latest stable 9.x and needs Gradle 9.x + compileSdk ≥ 37.
-agp = "9.5.0"
+# AGP 9.1.0+ is required by Compose UI 1.12.0 (from BOM 2025.12.01). AGP 9.x
+# needs Gradle 9.x + compileSdk ≥ 37.
+agp = "9.5.3"
 # Kotlin 2.4.10 is the minimum that can read the stdlib metadata bundled with
-# the Compose BOM 2025.12.01 dependencies. AGP 9.5.0 ships with 2.2.0 but will
-# defer to this higher declared version.
+# the Compose BOM 2025.12.01 dependencies. AGP 9.5.x ships with an older
+# Kotlin but defers to this higher declared version.
 kotlin = "2.4.10"
 composeBom = "2025.12.01"
 # 1.14.0+ exist in metadata but not in the repository; 1.13.0 is the latest
