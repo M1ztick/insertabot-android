@@ -5,6 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.mistykmedia.insertabot.data.ChatMessage
 import org.mistykmedia.insertabot.data.ChatRole
+import org.mistykmedia.insertabot.data.ContentPart
 
 /**
  * Retry rewrites the transcript before resending it, and the agent replays
@@ -97,5 +98,40 @@ class ChatHistoryTest {
     fun `rekeying to the same id changes nothing`() {
         val history = listOf(user("q1"), assistant("a1"))
         assertEquals(history, rekeyed(history, from = "a1", to = "a1"))
+    }
+
+    @Test
+    fun `streamed text extends the last text part`() {
+        val parts = listOf(ContentPart.Text("Hel"))
+        assertEquals(listOf(ContentPart.Text("Hello")), withModelText(parts, "lo"))
+    }
+
+    @Test
+    fun `streamed text after a tool part starts a new text part and keeps the tool part`() {
+        val tool = ContentPart.Raw("""{"type":"tool-read_file","toolCallId":"t1"}""")
+        val parts = listOf(ContentPart.Text("Reading."), tool)
+        assertEquals(
+            listOf(ContentPart.Text("Reading."), tool, ContentPart.Text("Done.")),
+            withModelText(parts, "Done.")
+        )
+    }
+
+    @Test
+    fun `an empty delta leaves the parts alone`() {
+        val parts = listOf(ContentPart.Text("x"))
+        assertEquals(parts, withModelText(parts, ""))
+    }
+
+    @Test
+    fun `a normal finish adds no note`() {
+        assertNull(finishNote("stop", hadReply = true))
+        assertNull(finishNote(null, hadReply = false))
+    }
+
+    @Test
+    fun `early finishes and empty replies get a note`() {
+        assertEquals(true, finishNote("length", hadReply = true)?.contains("length limit"))
+        assertEquals(true, finishNote("tool-calls", hadReply = true)?.contains("step limit"))
+        assertEquals(true, finishNote("stop", hadReply = false)?.contains("without writing a reply"))
     }
 }
