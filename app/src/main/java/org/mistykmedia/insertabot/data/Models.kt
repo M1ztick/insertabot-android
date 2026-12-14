@@ -70,6 +70,19 @@ sealed interface ContentPart {
         val mediaType: String,
         val filename: String? = null
     ) : ContentPart
+
+    /**
+     * A part the app does not model (a tool call and its result, reasoning, a
+     * step marker), kept as the JSON the Worker sent.
+     *
+     * The whole history is sent back every turn, and the Worker used to store
+     * whatever came back. Dropping these parts on the way in erased the bot's
+     * record of which tools it had run and what they returned, so on the next
+     * turn it no longer knew what it had already done.
+     */
+    @Serializable
+    @SerialName("raw")
+    data class Raw(val json: String) : ContentPart
 }
 
 data class ChatMessage(

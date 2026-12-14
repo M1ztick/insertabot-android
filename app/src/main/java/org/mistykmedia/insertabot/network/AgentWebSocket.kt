@@ -101,7 +101,12 @@ class AgentWebSocket(private val client: OkHttpClient = HttpClients.socket) {
         /** The model is reasoning; DeepSeek streams this before (or between) text. */
         data class Thinking(val requestId: String) : Event
         data class StreamError(val requestId: String, val error: String) : Event
-        data class StreamFinish(val requestId: String) : Event
+        /**
+         * The turn ended. [finishReason] is the AI SDK's reason (stop, length,
+         * tool-calls, content-filter, error, other) when the `finish` chunk
+         * carried one, and null for the bare `done` frame that follows it.
+         */
+        data class StreamFinish(val requestId: String, val finishReason: String? = null) : Event
 
         /** An interrupted stream is being replayed for [requestId]. */
         data class StreamResuming(val requestId: String) : Event
@@ -369,7 +374,8 @@ class AgentWebSocket(private val client: OkHttpClient = HttpClients.socket) {
                             requestId,
                             chunk.optString("errorText").ifBlank { chunk.optString("error") }.ifBlank { "unknown" }
                         )
-                    "finish" -> events += Event.StreamFinish(requestId)
+                    "finish" ->
+                        events += Event.StreamFinish(requestId, chunk.optString("finishReason").ifBlank { null })
                 }
             }
         }
@@ -452,9 +458,10 @@ class AgentWebSocket(private val client: OkHttpClient = HttpClients.socket) {
                 id = message.optString("id").ifBlank { UUID.randomUUID().toString() },
                 role = role,
                 text = text,
-                // Parts we do not model (reasoning, tool calls) decode to nothing.
-                // Falling back to the flattened text keeps the turn from being
-                // replayed to the model as an empty message.
+                // Parts we do not model (reasoning, tool calls) are kept raw so
+                // they go back to the Worker unchanged. Falling back to the
+                // flattened text keeps the turn from being replayed to the model
+                // as an empty message.
                 contentParts = decodeMessageParts(message.optJSONArray("parts"))
                     .ifEmpty { if (text.isBlank()) emptyList() else listOf(ContentPart.Text(text)) }
             )
@@ -488,7 +495,8 @@ class AgentWebSocket(private val client: OkHttpClient = HttpClients.socket) {
                         filename = part.optString("filename").ifBlank { null }
                     )
                 }
-                else -> null
+                "" -> null
+                else -> ContentPart.Raw(part.toString())
             }
         }
     }
@@ -513,6 +521,9 @@ class AgentWebSocket(private val client: OkHttpClient = HttpClients.socket) {
                             .put("url", part.url)
                             .apply { part.filename?.let { put("filename", it) } }
                     )
+                }
+                is ContentPart.Raw -> {
+                    runCatching { JSONObject(part.json) }.getOrNull()?.let { parts.put(it) }
                 }
             }
         }

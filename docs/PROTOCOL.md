@@ -27,7 +27,7 @@ Every frame in both directions is a JSON text frame with a `type` field.
 
 | type | payload |
 | --- | --- |
-| `cf_agent_use_chat_response` | `{id, body, done}`. `body` is a JSON-encoded string holding one AI SDK stream part, so it is parsed a second time. The app reads `start`, `text-delta`, `reasoning-*`, `tool-input-*`, `tool-output-available` / `tool-result`, `tool-output-error`, `finish` and `error`. |
+| `cf_agent_use_chat_response` | `{id, body, done}`. `body` is a JSON-encoded string holding one AI SDK stream part, so it is parsed a second time. The app reads `start`, `text-delta`, `reasoning-*`, `tool-input-*`, `tool-output-available` / `tool-result`, `tool-output-error`, `finish` and `error`. The `finish` chunk's `finishReason` decides whether the app adds a note that the turn ended early (`length`, `tool-calls`, `content-filter`, `error`) or with no reply. Notes are shown on screen only and never sent back. |
 | `cf_agent_chat_messages` | `{messages}`: full history replace. The agent is authoritative. Also sent on connect, so a reopened thread shows its history. |
 | `cf_agent_state` | `{state}`: the agent's `ChatAgentState`, currently `{modelLane}`. |
 | `cf_agent_mcp_servers` | `{mcp: {servers, tools, prompts, resources}}` |
@@ -69,3 +69,7 @@ Neither HTTP client in `HttpClients` follows redirects. Following one lands on t
 ## Versions
 
 Captured against `agents ^0.20` and `@cloudflare/ai-chat ^0.10`. Last checked against the `MessageType` enum in `agents` 0.32.0, which `@cloudflare/ai-chat` 0.12.2 reads its frame names from; the Worker declares `agents ^0.32.0` and `@cloudflare/ai-chat ^0.12.2`. Every name in `AgentFrames` is unchanged there, and the resume behaviour above was read from the same sources. The names are the SDK's to change, so check `AgentFrames` whenever the Worker's dependencies are bumped.
+
+## History round trip
+
+Every chat request sends the whole transcript back. Message parts the app does not model (tool calls and results, reasoning, step markers) are kept as raw JSON (`ContentPart.Raw`) and sent back unchanged, so the Worker's record of tool work survives the round trip. The Worker also keeps its own copy of an assistant reply when a client sends one back without its tool or reasoning parts.

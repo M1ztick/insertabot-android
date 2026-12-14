@@ -183,6 +183,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * forgotten once anything else settles what the transcript holds.
      */
     private var interruptedId: String? = null
+    /** The turn whose error already got a note, so its `finish` does not add a second one. */
+    private var erroredRequestId: String? = null
 
     /**
      * True while the streaming message is filed under a placeholder id: a
@@ -368,7 +370,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             streamed != null && streamed.text.isBlank() ->
                 _messages.value = _messages.value.filterNot { it.id == streamed.id }
 
-            streamed != null -> appendToStream("\n\n_[Stopped]_")
+            streamed != null -> appendNote("Stopped")
         }
         finishStream()
     }
@@ -686,18 +688,33 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             is AgentWebSocket.Event.ToolFailed -> {
                 if (streamingId == null) startStream(event.requestId)
                 val label = describeTool(event.toolName, _mcpServers.value)
-                appendToStream("\n\n_[${label.text.removePrefix("Using ")} failed: ${event.error}]_\n\n")
+                appendNote("${label.text.removePrefix("Using ")} failed: ${event.error}")
                 activityTracker.toolEnded(event.toolCallId.ifBlank { event.toolName })
                 publishActivity()
             }
 
             is AgentWebSocket.Event.StreamError -> {
                 if (streamingId == null) startStream(event.requestId)
-                appendToStream("\n\n_[Error: ${event.error}]_")
+                appendNote("Error: ${event.error}")
+                erroredRequestId = event.requestId
                 finishStream()
             }
 
-            is AgentWebSocket.Event.StreamFinish -> finishStream()
+            is AgentWebSocket.Event.StreamFinish -> {
+                // Say why a turn ended early. Before this, a turn cut off at the
+                // step or length limit looked exactly like a finished answer.
+                if (event.finishReason != null && event.requestId != erroredRequestId) {
+                    flushPending()
+                    val streamed = streamingId?.let { id -> _messages.value.firstOrNull { it.id == id } }
+                    val hadReply = streamed?.contentParts.orEmpty()
+                        .any { it is ContentPart.Text && it.text.isNotBlank() }
+                    finishNote(event.finishReason, hadReply)?.let { note ->
+                        if (streamingId == null) startStream(event.requestId)
+                        appendNote(note)
+                    }
+                }
+                finishStream()
+            }
 
             // The agent owns the history; only trust it between streams.
             is AgentWebSocket.Event.History ->
@@ -802,6 +819,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Add a status line (a failed tool, an error, a stop) under the streaming
+     * reply. It is shown on screen but kept out of [ChatMessage.contentParts],
+     * which is what goes back to the Worker: sent back, the model read the
+     * app's notes as things it had said itself.
+     */
+    private fun appendNote(note: String) {
+        val id = streamingId ?: return
+        flushPending()
+        _messages.value = _messages.value.map {
+            if (it.id == id) it.copy(text = it.text + "\n\n_[$note]_\n\n") else it
+        }
+    }
+
     /** Publish whatever [appendToStream] has queued. Safe to call when empty. */
     private fun flushPending() {
         flushJob?.cancel()
@@ -817,9 +848,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             if (it.id == id) {
                 // contentParts is what goes on the wire, and the whole history
                 // is replayed every turn. Growing `text` alone would send each
-                // finished assistant turn back as an empty text part.
-                val grown = it.text + delta
-                it.copy(text = grown, contentParts = listOf(ContentPart.Text(grown)))
+                // finished assistant turn back as an empty text part. Only the
+                // model's own text goes there; notes stay in `text`.
+                it.copy(text = it.text + delta, contentParts = withModelText(it.contentParts, delta))
             } else {
                 it
             }
@@ -832,7 +863,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * reconnecting keep the first reply remembered.
      */
     private fun interruptStream() {
-        streamingId?.let { interruptedId = it }
+        streamingId?.let {
+            interruptedId = it
+            // Replaced if the agent resumes the reply; otherwise it tells the
+            // reader the answer above is incomplete rather than finished.
+            appendNote("Connection lost before this reply finished")
+        }
         finishStream()
     }
 

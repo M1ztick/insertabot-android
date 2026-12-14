@@ -2,6 +2,7 @@ package org.mistykmedia.insertabot.ui.chat
 
 import org.mistykmedia.insertabot.data.ChatMessage
 import org.mistykmedia.insertabot.data.ChatRole
+import org.mistykmedia.insertabot.data.ContentPart
 
 /**
  * History to resend when the reader retries the last turn.
@@ -46,4 +47,35 @@ internal fun withoutInterrupted(messages: List<ChatMessage>, interruptedId: Stri
 internal fun rekeyed(messages: List<ChatMessage>, from: String, to: String): List<ChatMessage> {
     if (from == to) return messages
     return messages.filterNot { it.id == to }.map { if (it.id == from) it.copy(id = to) else it }
+}
+
+/**
+ * [parts] with [delta] added to the reply's text, leaving every other part as
+ * it is. Streamed text extends the last text part, or starts a new one after a
+ * tool or file part.
+ */
+internal fun withModelText(parts: List<ContentPart>, delta: String): List<ContentPart> {
+    if (delta.isEmpty()) return parts
+    val last = parts.lastOrNull()
+    return if (last is ContentPart.Text) {
+        parts.dropLast(1) + ContentPart.Text(last.text + delta)
+    } else {
+        parts + ContentPart.Text(delta)
+    }
+}
+
+/**
+ * A line the app adds under a reply to say how its turn ended, or null when
+ * the turn ended normally. [hadReply] is whether any text arrived.
+ *
+ * Shown on screen only, never sent to the Worker, so the model does not read
+ * the app's own notes back as things it said.
+ */
+internal fun finishNote(finishReason: String?, hadReply: Boolean): String? = when (finishReason) {
+    null -> null
+    "length" -> "Reply cut off: it reached the length limit. Say \"continue\" to get the rest."
+    "tool-calls" -> "Stopped at the step limit before finishing. Say \"continue\" to carry on."
+    "content-filter" -> "Stopped by the content filter."
+    "error" -> "Stopped by an error before finishing."
+    else -> if (hadReply) null else "The model ended this turn without writing a reply."
 }
