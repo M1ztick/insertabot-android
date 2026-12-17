@@ -197,15 +197,6 @@ fun ChatScreen(
         }
 
         Box(Modifier.weight(1f)) {
-            if (messages.isEmpty()) {
-                EmptyState(
-                    connected = connected,
-                    signIn = connection as? ChatViewModel.Connection.SignInRequired,
-                    onSignIn = onSignIn,
-                    onSuggestion = { viewModel.submit(it) }
-                )
-            }
-
             LazyColumn(
                 Modifier.fillMaxSize(),
                 state = listState,
@@ -233,6 +224,20 @@ fun ChatScreen(
                         )
                     }
                 }
+            }
+
+            // Drawn after the list so it sits on top of it. The list fills this
+            // Box even when empty, and Compose gives a tap to the topmost
+            // sibling that takes pointer input, so with the empty state
+            // underneath, the list's scroll handling swallowed taps meant for
+            // the starter chips.
+            if (messages.isEmpty()) {
+                EmptyState(
+                    connected = connected,
+                    signIn = connection as? ChatViewModel.Connection.SignInRequired,
+                    onSignIn = onSignIn,
+                    onSuggestion = { viewModel.submit(it) }
+                )
             }
 
             // Jumping back to the tail is only offered once the reader has
