@@ -1,4 +1,6 @@
-First release prepared for F-Droid.
+First release on F-Droid.
 • New Settings > Server: connect to your own InsertaBot server, or go back to the default
 • Switching servers signs you out first, so your sign-in is never sent to another server
+• Tool work stays in your chat history, and the app says when a reply ends early
+• Starter prompts on a new chat respond to taps
 • Licensed under GPL-3.0

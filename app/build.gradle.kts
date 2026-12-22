@@ -83,6 +83,14 @@ android {
     // android.* call from failing a test with "not mocked" instead of a result.
     testOptions { unitTests { isReturnDefaultValues = true } }
 
+    // AGP otherwise writes a dependency report into the APK signing block,
+    // encrypted so only Google Play can read it. F-Droid rejects APKs that
+    // carry it, and it serves no purpose outside the Play Store.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     packaging {
         resources {
             excludes.add("/META-INF/AL2.0")
