@@ -63,7 +63,8 @@ jobs:
           # verifies the result. If it can't, F-Droid can't ship our signature.
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends apksigcopier
-          apksigcopier compare "$dir/signed.apk" --unsigned "$unsigned"
+          PATH="$ANDROID_HOME/build-tools/34.0.0:$PATH" \
+            apksigcopier compare "$dir/signed.apk" --unsigned "$unsigned"
           echo "Signature copies cleanly onto the unsigned build."
 
       # Uploaded even when a step above failed — the HTML reports are the only
