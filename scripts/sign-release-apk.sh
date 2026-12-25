@@ -49,25 +49,4 @@ base64 --decode <<<"$KEYSTORE_BASE64" >"$work/release.jks"
   "$unsigned"
 "$apksigner" verify --verbose --print-certs "$work/signed.apk"
 
-# Signing must add a signature and change nothing else, or F-Droid could not
-# match our APK to its own build.
-python3 - "$unsigned" "$work/signed.apk" <<'PY'
-import struct
-import sys
-
-
-def split(path):
-    data = open(path, "rb").read()
-    end = data.rindex(b"PK\x05\x06")
-    size, offset = struct.unpack_from("<II", data, end + 12)
-    return data, offset, data[offset : offset + size]
-
-
-before, before_offset, before_directory = split(sys.argv[1])
-after, _, after_directory = split(sys.argv[2])
-if after[:before_offset] != before[:before_offset] or after_directory != before_directory:
-    sys.exit("Signing changed the contents of the APK, not only its signature.")
-print("Contents match the unsigned build.")
-PY
-
 install -m 644 "$work/signed.apk" "$signed"

@@ -86,4 +86,4 @@ Binaries: https://github.com/M1ztick/insertabot-android/releases/download/v%v/in
 AllowedAPKSigningKeys: <certificate SHA-256 from a release, 64 lowercase hex digits>
 ```
 
-The release workflow already does its part: it builds from a clean tag with Gradle, signs with a version of `apksigner` F-Droid can verify, and checks that signing changed nothing else. Still to be tested before that request is whether F-Droid's own build matches. Its build machine uses JDK 21 or 25 and these releases use JDK 17, so the two may need to be brought to the same version first.
+The release workflow already does its part: it builds from a clean tag with Gradle and signs with a version of `apksigner` F-Droid can verify. Android CI checks on every pull request that F-Droid's tool can copy such a signature onto an unsigned build. Still to be tested before that request is whether F-Droid's own build matches. Its build machine uses JDK 21 or 25 and these releases use JDK 17, so the two may need to be brought to the same version first.
