@@ -47,6 +47,18 @@ jobs:
       - name: Assemble release APK
         run: ./gradlew :app:assembleRelease
 
+      # Exercises the release workflow's signing script on the APK above. The key
+      # exists only for this step, and the signed APK is never uploaded.
+      - name: Check release signing with a throwaway key
+        run: |
+          dir=$(mktemp -d)
+          export KEYSTORE_PASSWORD=$(openssl rand -hex 16)
+          keytool -genkeypair -keystore "$dir/ci.jks" -storetype PKCS12 \
+            -storepass:env KEYSTORE_PASSWORD -alias insertabot \
+            -keyalg RSA -keysize 2048 -validity 1 -dname "CN=CI throwaway key"
+          KEYSTORE_BASE64=$(base64 -w0 "$dir/ci.jks") scripts/sign-release-apk.sh \
+            app/build/outputs/apk/release/app-release-unsigned.apk "$dir/signed.apk"
+
       # Uploaded even when a step above failed — the HTML reports are the only
       # way to see which assertion broke without reproducing the run locally.
       - name: Upload test and lint reports
