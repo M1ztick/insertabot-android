@@ -37,7 +37,7 @@ What has to be true before anyone outside the test group installs it.
 - ✅ Choose a license: GPL-3.0 for the app, AGPL-3.0 for the Worker
 - ✅ Connect to your own server from Settings, with a self-hosting guide for the Worker
 - ⬜ Version every tester build (`versionCode` must go up, or it won't install over the last one)
-- ⬜ Release signing with a dedicated key, and a first signed release on GitHub
+- 🔄 Release signing with a dedicated key, and a first signed release on GitHub (workflow done; needs the key set up, see [docs/RELEASING.md](docs/RELEASING.md))
 - ⬜ Shrink and minify release builds
 - 🔄 Store metadata in `fastlane/` (description and changelogs done; screenshots still to take)
 - ⬜ Check that builds are reproducible, so F-Droid can ship the developer-signed APK
